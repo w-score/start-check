@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>出走チェック（オフライン版）</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="出走チェック">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#222222">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:"Hiragino Sans","Meiryo","Noto Sans JP",sans-serif;font-size:16px;color:#222;background:#fff;-webkit-text-size-adjust:100%}
+button{font:inherit;cursor:pointer;touch-action:manipulation}
+header{background:#222;color:#ddd;padding:8px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;font-weight:600;color:#fff}
+header .clock{margin-left:auto;font-variant-numeric:tabular-nums;font-size:18px;color:#fff}
+header .sub{font-size:12px;width:100%;display:flex;gap:10px;flex-wrap:wrap}
+.ok{color:#8fd18f}.ng{color:#ffb0a8}
+#fatal{display:none;background:#c62828;color:#fff;padding:12px;font-weight:700;font-size:17px}
+main{max-width:780px;margin:0 auto;padding:0 8px 80px}
+.counts{display:flex;gap:6px;margin:10px 0;font-size:14px}
+.counts div{flex:1;border:1px solid #ccc;border-radius:6px;padding:6px 4px;text-align:center}
+.counts b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.c-s b{color:#2e7d32}.c-a b{color:#c62828}
+details{border:1px solid #ccc;border-radius:6px;margin:8px 0;padding:6px 10px}
+summary{cursor:pointer;font-weight:600;padding:4px 0}
+.cls-list{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0}
+.cls-list label{white-space:nowrap;padding:4px 0}
+.tool{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.tool button,.btn{border:1px solid #999;background:#f4f4f4;border-radius:6px;padding:9px 12px}
+.tool .btn-send{border-color:#235f95;background:#235f95;color:#fff;font-weight:700}
+#ov label{display:block;font-size:13px;color:#444;margin-top:8px}
+#ov label input[type=text]{font-size:16px;margin:2px 0 0}
+.btn-danger{border-color:#c62828;color:#c62828;background:#fff}
+.nav{position:sticky;top:0;z-index:5;display:flex;background:#dfeaf2;padding:5px;border-top:2px solid #777;gap:0}
+.nav button{flex:1;border:0;padding:12px 4px;color:#fff;font-size:16px}
+.nav .prev{background:#6a8fb0;border-radius:6px 0 0 6px}
+.nav .next{background:#235f95;border-radius:0 6px 6px 0}
+.nav select{flex:1.2;font:inherit;font-size:16px;border:1px solid #bbb;background:#fff;text-align:center;padding:0 4px}
+.nav .now{flex:.6;background:#444;margin-left:5px;border-radius:6px}
+.grp{border-top:2px solid #777}
+.grp h2{margin:0;padding:6px 8px;font-size:16px;font-weight:600;background:#f3f3f3;font-variant-numeric:tabular-nums}
+.grp.past h2{color:#888}
+.grp.cur h2{background:#fff3c4}
+.row{display:flex;align-items:center;gap:10px;padding:8px 4px;border-top:1px solid #ddd}
+.btns{display:flex;gap:6px;flex:none}
+.b-s,.b-a{width:76px;height:52px;border-radius:6px;border:1px solid #bbb;background:#eee;font-size:18px;font-weight:600;color:#222}
+.b-a{font-size:14px;color:#999;font-weight:400}
+.row.S .b-s{background:#4caf50;border-color:#388e3c;color:#fff}
+.row.A .b-a{background:#d32f2f;border-color:#b71c1c;color:#fff;font-weight:700}
+.row.S .info,.row.A .info{opacity:.6}
+.info{min-width:0;flex:1;line-height:1.35}
+.info .cl{font-size:13px;color:#444}
+.info .nm{font-weight:700;font-size:17px}
+.info .kn{font-size:12px;color:#555;margin-left:6px}
+.info .cd{font-size:14px;font-variant-numeric:tabular-nums}
+.info .cd.chg{color:#c62828;font-weight:700}
+.info .cd button{font-size:12px;padding:3px 8px;margin-left:6px;border:1px solid #999;border-radius:4px;background:#f4f4f4}
+.info .ck{font-size:11px;color:#777;margin-left:6px}
+#empty{padding:20px 6px;line-height:1.8}
+#ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;align-items:flex-start;justify-content:center;padding:8vh 12px}
+#ov .box{background:#fff;border-radius:8px;padding:16px;width:100%;max-width:520px;max-height:84vh;overflow:auto}
+#ov h3{margin:0 0 8px;font-size:17px}
+#ov p{margin:6px 0;white-space:pre-wrap;line-height:1.6}
+#ov input[type=text]{width:100%;font:inherit;font-size:20px;padding:8px;margin:8px 0}
+#ov textarea{width:100%;height:46vh;font:13px/1.4 monospace}
+#ov .act{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+.small{font-size:12px;color:#666;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="fatal"></div>
+<header>
+  <h1>出走チェック <span style="font-weight:400;font-size:12px">オフライン版</span></h1>
+  <div class="clock" id="clock">--:--:--</div>
+  <div class="sub"><span id="st-off">オフライン準備: 確認中</span><span id="st-per"></span><span id="st-sav"></span><span id="st-snd"></span></div>
+</header>
+<main>
+  <div class="counts">
+    <div class="c-s">出走<b id="n-s">0</b></div>
+    <div class="c-a">欠席<b id="n-a">0</b></div>
+    <div>未チェック<b id="n-u">0</b></div>
+    <div>対象<b id="n-t">0</b></div>
+  </div>
+
+  <details id="d-cls">
+    <summary>対象クラス: <span id="cls-sum">全クラス</span></summary>
+    <div class="tool"><button id="cls-all">全選択</button><button id="cls-none">全解除</button></div>
+    <div class="cls-list" id="cls-list"></div>
+  </details>
+
+  <details id="d-menu">
+    <summary>データの取り込み・書き出し</summary>
+    <p class="small">取り込み: Mulka2 の Startlist.csv（クラス,スタートナンバー,氏名１,氏名2,所属,スタート時刻,カード番号,…）。見出し行あり・なし、Shift-JIS・UTF-8 のどちらでも読めます。同じリストを取り込み直してもチェック結果は消えません。</p>
+    <div class="tool">
+      <button id="b-imp">スタートリストCSVを取り込む</button>
+      <button id="b-sample">サンプルで試す</button>
+    </div>
+    <div class="tool">
+      <button id="b-xls">欠席者Excelを保存</button>
+      <button id="b-abs">欠席者一覧</button>
+      <button id="b-unc">未チェック一覧</button>
+      <button id="b-csv">結果CSVを保存</button>
+      <button id="b-bak">バックアップ保存</button>
+      <button id="b-res">バックアップから復元</button>
+    </div>
+    <div class="tool">
+      <button id="b-send" class="btn-send">欠席者データ送信</button>
+      <button id="b-cfg">送信設定</button>
+    </div>
+    <div class="tool"><button id="b-clr" class="btn-danger">全データ消去</button></div>
+    <p class="small" id="meta"></p>
+    <input type="file" id="f-csv" accept=".csv,text/csv,text/plain" hidden>
+    <input type="file" id="f-bak" accept=".json,application/json" hidden>
+  </details>
+
+  <div class="nav" id="nav" hidden>
+    <button class="prev" id="nv-p">前へ</button>
+    <select id="nv-t"></select>
+    <button class="next" id="nv-n">次へ</button>
+    <button class="now" id="nv-now">現在</button>
+  </div>
+  <div id="list"></div>
+  <div id="empty">スタートリストがまだ入っていません。<br>「データの取り込み・書き出し」から Startlist.csv を取り込んでください（電波のある場所で、前日までに）。</div>
+</main>
+
+<div id="ov"><div class="box" id="ov-box"></div></div>
+
+<script>
+'use strict';
+/* ===== 保存の考え方 =====
+   タップ1回 = 1件の「記録」を localStorage に別々のキーで追記する（上書きしない）。
+   書いた直後に読み戻して一致を確かめ、成功してから画面の色を変える。
+   起動時は記録を先頭から読み直して状態を復元する。
+   → ブラウザや端末が突然落ちても、色が変わっていた分は必ず残っている。 */
+const NS = 'sc1:';
+const LS = window.localStorage;
+let list = [];            // [{k,cls,bib,n1,n2,club,t,card}]
+let st = new Map();       // k -> {s:'S'|'A', t:ms}
+let cards = new Map();    // k -> 変更後カード番号
+let seq = 0;
+let filter = null;        // null=全クラス / Set
+let events = [];
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pad = (n, w = 2) => String(n).padStart(w, '0');
+const hms = s => s == null ? '時刻なし' : pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60);
+const clk = ms => { const d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
+
+function fatal(msg) { const f = $('fatal'); f.style.display = 'block'; f.textContent = '保存エラー: ' + msg + '（このタップは記録されていません。紙に控えてください）'; }
+function safeSet(k, v) {
+  try { LS.setItem(k, v); if (LS.getItem(k) !== v) throw new Error('読み戻し不一致'); return true; }
+  catch (e) { fatal(e && e.message ? e.message : String(e)); return false; }
+}
+function apply(ev) {
+  if (ev.y === 'st') { if (ev.s) st.set(ev.k, { s: ev.s, t: ev.t }); else st.delete(ev.k); }
+  else if (ev.y === 'cd') { cards.set(ev.k, ev.c); }
+}
+function record(ev) {
+  ev.t = Date.now();
+  if (!safeSet(NS + 'ev:' + pad(seq, 6), JSON.stringify(ev))) return false;
+  seq++; events.push(ev); apply(ev);
+  $('st-sav').textContent = '最終保存 ' + clk(ev.t) + '（' + seq + '件）';
+  return true;
+}
+function load() {
+  list = []; st = new Map(); cards = new Map(); events = []; seq = 0; filter = null;
+  try { list = JSON.parse(LS.getItem(NS + 'list') || '[]'); } catch (e) { list = []; }
+  const keys = [];
+  for (let i = 0; i < LS.length; i++) { const k = LS.key(i); if (k && k.startsWith(NS + 'ev:')) keys.push(k); }
+  keys.sort();
+  for (const k of keys) {
+    try { const ev = JSON.parse(LS.getItem(k)); events.push(ev); apply(ev); } catch (e) { /* 壊れた1件は飛ばす */ }
+    seq = Math.max(seq, parseInt(k.slice((NS + 'ev:').length), 10) + 1);
+  }
+  try { const f = JSON.parse(LS.getItem(NS + 'filter') || 'null'); if (Array.isArray(f)) filter = new Set(f); } catch (e) {}
+  if (events.length) $('st-sav').textContent = '最終保存 ' + clk(events[events.length - 1].t) + '（' + seq + '件）';
+}
+
+/* ===== CSV ===== */
+function parseCSV(text) {
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === ',' || c === '\t') { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+    else if (c !== '\r') cur += c;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim() !== ''));
+}
+function parseTime(s) {
+  const m = /^\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*$/.exec(s || '');
+  return m ? (+m[1]) * 3600 + (+m[2]) * 60 + (+(m[3] || 0)) : null;
+}
+function toList(rows) {
+  let col = { cls: 0, bib: 1, n1: 2, n2: 3, club: 4, t: 5, card: 6 }, start = 0;
+  const h = rows[0].map(x => x.trim());
+  if (h.some(x => /クラス/.test(x))) {
+    const find = re => h.findIndex(x => re.test(x));
+    col = { cls: find(/クラス/), bib: find(/スタートナンバー|ナンバー|ゼッケン|^No\.?$/i), n1: find(/^(氏名[1１]?|名前|選手名)$/),
+            n2: find(/氏名[2２]|ふりがな|フリガナ|よみ|ヨミ/), club: find(/所属/), t: find(/スタート時刻|出走時刻|時刻/), card: find(/カード番号|Eカード|E-?card|SI/i) };
+    start = 1;
+  }
+  const get = (r, i) => i >= 0 && i < r.length ? r[i].trim() : '';
+  const out = [], seen = new Set();
+  for (let i = start; i < rows.length; i++) {
+    const r = rows[i], cls = get(r, col.cls), bib = get(r, col.bib), n1 = get(r, col.n1);
+    if (!cls && !n1) continue;
+    let k = cls + '#' + (bib || n1);
+    while (seen.has(k)) k += '_';
+    seen.add(k);
+    out.push({ k, cls, bib, n1, n2: get(r, col.n2), club: get(r, col.club), t: parseTime(get(r, col.t)), card: get(r, col.card) });
+  }
+  out.sort((a, b) => (a.t == null ? 1e9 : a.t) - (b.t == null ? 1e9 : b.t) || (parseInt(a.bib) || 0) - (parseInt(b.bib) || 0) || a.cls.localeCompare(b.cls));
+  return out;
+}
+function decode(buf) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+  catch (e) { return new TextDecoder('shift_jis').decode(buf); }
+}
+function setList(newList, name) {
+  if (!newList.length) { say('取り込めませんでした', '競技者の行が見つかりませんでした。'); return; }
+  if (!safeSet(NS + 'list', JSON.stringify(newList))) return;
+  safeSet(NS + 'meta', JSON.stringify({ name, at: Date.now(), n: newList.length }));
+  list = newList; render();
+  const noT = newList.filter(x => x.t == null).length;
+  say('取り込みました', newList.length + '人（' + name + '）' + (noT ? '\nスタート時刻のない人が ' + noT + '人います（末尾に表示）。' : ''));
+}
+
+/* ===== 画面 ===== */
+const visible = () => filter ? list.filter(x => filter.has(x.cls)) : list;
+function render() {
+  const v = visible();
+  $('empty').style.display = list.length ? 'none' : 'block';
+  $('nav').hidden = !list.length;
+  const classes = [...new Set(list.map(x => x.cls))];
+  $('cls-list').innerHTML = classes.map(c => '<label><input type="checkbox" value="' + esc(c) + '"' + (!filter || filter.has(c) ? ' checked' : '') + '> ' + esc(c) + '</label>').join('');
+  $('cls-sum').textContent = !filter || filter.size === classes.length ? '全クラス' : (filter.size ? [...filter].join('・') : '（なし）');
+  let html = '', times = [], last;
+  for (const x of v) {
+    if (x.t !== last || !times.length) {
+      if (times.length) html += '</div>';
+      last = x.t; times.push(x.t);
+      html += '<div class="grp" id="g' + (x.t == null ? 'x' : x.t) + '" data-t="' + (x.t == null ? '' : x.t) + '"><h2>' + hms(x.t) + '</h2>';
+    }
+    html += rowHTML(x);
+  }
+  if (times.length) html += '</div>';
+  $('list').innerHTML = html;
+  $('nv-t').innerHTML = times.map(t => '<option value="' + (t == null ? 'x' : t) + '">' + hms(t) + '～</option>').join('');
+  try { const m = JSON.parse(LS.getItem(NS + 'meta') || 'null'); $('meta').textContent = m ? '取り込み済み: ' + m.name + '（' + m.n + '人、' + new Date(m.at).toLocaleString('ja-JP') + '）' : ''; } catch (e) {}
+  count(); tick();
+}
+function rowHTML(x) {
+  const s = st.get(x.k), c = cards.get(x.k);
+  return '<div class="row ' + (s ? s.s : '') + '" data-k="' + esc(x.k) + '">' +
+    '<div class="btns"><button class="b-s" aria-label="出走">' + esc(x.bib || '出走') + '</button><button class="b-a">欠席</button></div>' +
+    '<div class="info"><div class="cl">' + esc(x.cls) + (x.club ? '　' + esc(x.club) : '') + '</div>' +
+    '<div><span class="nm">' + esc(x.n1) + '</span>' + (x.n2 ? '<span class="kn">' + esc(x.n2) + '</span>' : '') + '</div>' +
+    '<div class="cd' + (c != null ? ' chg' : '') + '">' + esc(c != null ? c + '（変更前 ' + x.card + '）' : x.card) + '<button class="b-c">変更</button>' +
+    '<span class="ck">' + (s ? clk(s.t) : '') + '</span></div></div></div>';
+}
+function count() {
+  const v = visible(); let s = 0, a = 0;
+  for (const x of v) { const z = st.get(x.k); if (z) z.s === 'S' ? s++ : a++; }
+  $('n-s').textContent = s; $('n-a').textContent = a; $('n-u').textContent = v.length - s - a; $('n-t').textContent = v.length;
+}
+function tick() {
+  const d = new Date(), now = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+  $('clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  const gs = document.querySelectorAll('.grp'); let cur = null;
+  gs.forEach(g => { const t = g.dataset.t === '' ? null : +g.dataset.t; g.classList.remove('cur'); g.classList.toggle('past', t != null && t < now - 59); if (t != null && t <= now) cur = g; });
+  if (cur && !cur.classList.contains('past')) cur.classList.add('cur');
+}
+function jump(val) { const g = $('g' + val); if (g) { $('nv-t').value = val; window.scrollTo(0, g.getBoundingClientRect().top + window.scrollY - $('nav').offsetHeight - 2); } }
+
+$('list').addEventListener('click', e => {
+  const row = e.target.closest('.row'); if (!row) return;
+  const k = row.dataset.k, x = list.find(y => y.k === k); if (!x) return;
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.classList.contains('b-c')) {
+    ask('カード番号の変更', x.cls + '　' + x.n1 + '\n現在: ' + (cards.get(k) != null ? cards.get(k) : x.card), { input: '' }).then(v => {
+      if (v == null || v.trim() === '') return;
+      if (record({ y: 'cd', k, c: v.trim() })) row.outerHTML = rowHTML(x);
+    });
+    return;
+  }
+  const want = b.classList.contains('b-s') ? 'S' : 'A', cur = st.get(k);
+  const next = cur && cur.s === want ? '' : want;   // 同じボタンをもう一度押すと取り消し
+  if (record({ y: 'st', k, s: next })) { row.className = 'row ' + next; row.querySelector('.ck').textContent = next ? clk(Date.now()) : ''; count(); }
+});
+$('cls-list').addEventListener('change', () => {
+  filter = new Set([...document.querySelectorAll('#cls-list input:checked')].map(i => i.value));
+  safeSet(NS + 'filter', JSON.stringify([...filter])); render();
+});
+$('cls-all').onclick = () => { filter = null; LS.removeItem(NS + 'filter'); render(); };
+$('cls-none').onclick = () => { filter = new Set(); safeSet(NS + 'filter', '[]'); render(); };
+$('nv-t').onchange = e => jump(e.target.value);
+$('nv-p').onclick = () => { const s = $('nv-t'); if (s.selectedIndex > 0) { s.selectedIndex--; jump(s.value); } };
+$('nv-n').onclick = () => { const s = $('nv-t'); if (s.selectedIndex < s.options.length - 1) { s.selectedIndex++; jump(s.value); } };
+$('nv-now').onclick = () => {
+  const d = new Date(), now = d.getHours() * 3600 + d.getMinutes() * 60, o = [...$('nv-t').options];
+  let pick = o[0]; for (const p of o) { if (p.value !== 'x' && +p.value <= now) pick = p; }
+  if (pick) jump(pick.value);
+};
+
+/* ===== ダイアログ（ブラウザ標準の confirm/prompt は使わない） ===== */
+function ask(title, msg, opt = {}) {
+  return new Promise(res => {
+    const hasIn = opt.input != null || opt.expect;
+    $('ov-box').innerHTML = '<h3>' + esc(title) + '</h3><p>' + esc(msg) + '</p>' +
+      (opt.text != null ? '<textarea readonly id="ov-ta"></textarea>' : '') +
+      (hasIn ? '<input type="text" id="ov-in" autocomplete="off" inputmode="' + (opt.expect ? 'text' : 'numeric') + '">' : '') +
+      '<div class="act">' + (opt.info ? '' : '<button class="btn" id="ov-no">やめる</button>') + '<button class="btn" id="ov-ok">' + (opt.info ? '閉じる' : 'OK') + '</button></div>';
+    if (opt.text != null) $('ov-ta').value = opt.text;
+    $('ov').style.display = 'flex';
+    const close = v => { $('ov').style.display = 'none'; res(v); };
+    if (hasIn) setTimeout(() => $('ov-in').focus(), 50);
+    $('ov-ok').onclick = () => { if (opt.expect && $('ov-in').value.trim() !== opt.expect) return; close(hasIn ? $('ov-in').value : true); };
+    if (!opt.info) $('ov-no').onclick = () => close(null);
+  });
+}
+const say = (title, msg, text) => ask(title, msg, { info: true, text });
+
+/* ===== 書き出し ===== */
+const stamp = () => { const d = new Date(); return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()); };
+async function saveFile(name, text, mime) {
+  const blob = new Blob([text], { type: mime });
+  try {
+    const f = new File([blob], name, { type: mime });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+const q = s => /[",\n]/.test(s) ? '"' + String(s).replace(/"/g, '""') + '"' : s;
+function resultCSV() {
+  const L = ['クラス,スタートナンバー,氏名１,氏名2,所属,スタート時刻,カード番号,変更後カード番号,状態,チェック時刻'];
+  for (const x of list) { const s = st.get(x.k), c = cards.get(x.k);
+    L.push([x.cls, x.bib, x.n1, x.n2, x.club, x.t == null ? '' : hms(x.t), x.card, c == null ? '' : c, s ? (s.s === 'S' ? '出走' : '欠席') : '未チェック', s ? clk(s.t) : ''].map(q).join(',')); }
+  return '﻿' + L.join('\r\n') + '\r\n';
+}
+function lines(pred) { return visible().filter(pred).map(x => [x.t == null ? '--:--:--' : hms(x.t), x.cls, x.bib, x.n1, cards.get(x.k) != null ? cards.get(x.k) : x.card].join('\t')).join('\n'); }
+$('b-abs').onclick = () => { const t = lines(x => (st.get(x.k) || {}).s === 'A'); say('欠席者一覧（対象クラス）', (t ? t.split('\n').length : 0) + '人。長押しでコピーできます。', t); };
+$('b-unc').onclick = () => { const t = lines(x => !st.get(x.k)); say('未チェック一覧（対象クラス）', (t ? t.split('\n').length : 0) + '人', t); };
+/* 欠席者Excel（.xlsx）: 連携Excel「Mulka2欠席連携」の取り込み用。全クラスの欠席者を出す。
+   ライブラリなしで最小の xlsx（無圧縮ZIP）を組み立てる。セルはすべて文字列（先頭ゼロを守る）。 */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u) { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC_T[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], cd = []; let off = 0;
+  const d = new Date(), dt = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(), tm = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  for (const f of files) {
+    const name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, tm, true); h.setUint16(12, dt, true);
+    h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true); c.setUint16(12, tm, true); c.setUint16(14, dt, true);
+    c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+    parts.push(new Uint8Array(h.buffer), name, data); cd.push(new Uint8Array(c.buffer), name);
+    off += 30 + name.length + data.length;
+  }
+  const cdSize = cd.reduce((s, x) => s + x.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cdSize, true); e.setUint32(16, off, true);
+  const all = [...parts, ...cd, new Uint8Array(e.buffer)], out = new Uint8Array(all.reduce((s, x) => s + x.length, 0));
+  let p = 0; for (const x of all) { out.set(x, p); p += x.length; }
+  return out;
+}
+function absentXlsx() {
+  const rows = [['スタート時刻', 'クラス', 'スタートナンバー', '氏名１', '氏名2', '所属', 'カード番号', '欠席登録時刻']];
+  for (const x of list) { const s = st.get(x.k); if (s && s.s === 'A') rows.push([x.t == null ? '' : hms(x.t), x.cls, x.bib, x.n1, x.n2, x.club, cards.get(x.k) != null ? cards.get(x.k) : x.card, clk(s.t)]); }
+  const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', M = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', P = 'http://schemas.openxmlformats.org/package/2006/relationships';
+  const sheet = rows.map((r, i) => '<row r="' + (i + 1) + '">' + r.map((v, j) => '<c r="' + 'ABCDEFGH'[j] + (i + 1) + '" s="1" t="inlineStr"><is><t xml:space="preserve">' + esc(v) + '</t></is></c>').join('') + '</row>').join('');
+  return { n: rows.length - 1, bytes: zipStore([
+    { name: '[Content_Types].xml', text: X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+    { name: '_rels/.rels', text: X + '<Relationships xmlns="' + P + '"><Relationship Id="rId1" Type="' + R + '/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { name: 'xl/workbook.xml', text: X + '<workbook xmlns="' + M + '" xmlns:r="' + R + '"><sheets><sheet name="欠席者" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+    { name: 'xl/_rels/workbook.xml.rels', text: X + '<Relationships xmlns="' + P + '"><Relationship Id="rId1" Type="' + R + '/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="' + R + '/styles" Target="styles.xml"/></Relationships>' },
+    { name: 'xl/styles.xml', text: X + '<styleSheet xmlns="' + M + '"><fonts count="1"><font><sz val="11"/><name val="メイリオ"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>' },
+    { name: 'xl/worksheets/sheet1.xml', text: X + '<worksheet xmlns="' + M + '"><cols><col min="1" max="3" width="14" customWidth="1"/><col min="4" max="6" width="22" customWidth="1"/><col min="7" max="8" width="14" customWidth="1"/></cols><sheetData>' + sheet + '</sheetData></worksheet>' }
+  ]) };
+}
+$('b-xls').onclick = () => { const x = absentXlsx(); if (!x.n) { say('欠席者Excel', '欠席の人がまだいません。'); return; } saveFile('欠席者_' + stamp() + '.xlsx', x.bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); };
+/* ===== 欠席者データ送信 =====
+   電波の届く場所で押す。送信設定（送信先URL・合い言葉・端末名）はこの端末の中にだけ保存する。
+   毎回「この端末の欠席者の全件」を送り、受け側は同じ端末名の前回分を今回分に置き換える。 */
+const cfgGet = () => { try { return JSON.parse(LS.getItem(NS + 'cfg') || '{}') || {}; } catch (e) { return {}; } };
+function absentRows() {
+  const rows = [];
+  for (const x of list) { const s = st.get(x.k); if (s && s.s === 'A') rows.push([x.t == null ? '' : hms(x.t), x.cls, x.bib, x.n1, x.n2, x.club, cards.get(x.k) != null ? cards.get(x.k) : x.card, clk(s.t)]); }
+  return rows;
+}
+function showSend() {
+  try { const z = JSON.parse(LS.getItem(NS + 'lastsend') || 'null'); $('st-snd').textContent = z ? '最終送信 ' + clk(z.t) + '（欠席' + z.n + '人）' : ''; } catch (e) {}
+}
+function cfgDialog() {
+  return new Promise(res => {
+    const c = cfgGet();
+    $('ov-box').innerHTML = '<h3>送信設定</h3><p>この端末の中にだけ保存します。全データ消去をしても残ります。</p>' +
+      '<label>送信先URL（Apps Script のウェブアプリURL）<input type="text" id="cf-u" autocomplete="off" autocapitalize="off" spellcheck="false"></label>' +
+      '<label>合い言葉（受け側と同じ半角英数字）<input type="text" id="cf-k" autocomplete="off" autocapitalize="off" spellcheck="false"></label>' +
+      '<label>端末名（例: スタート1）<input type="text" id="cf-d" autocomplete="off"></label>' +
+      '<p id="cf-e" style="color:#c62828"></p><div class="act"><button class="btn" id="ov-no">やめる</button><button class="btn" id="ov-ok">保存</button></div>';
+    $('cf-u').value = c.url || ''; $('cf-k').value = c.key || ''; $('cf-d').value = c.dev || '';
+    $('ov').style.display = 'flex';
+    const close = v => { $('ov').style.display = 'none'; res(v); };
+    $('ov-no').onclick = () => close(false);
+    $('ov-ok').onclick = () => {
+      const url = $('cf-u').value.trim(), key = $('cf-k').value.trim(), dev = $('cf-d').value.trim() || '端末';
+      if (!/^https:\/\//.test(url)) { $('cf-e').textContent = '送信先URLは https:// で始まるものを入れてください。'; return; }
+      if (safeSet(NS + 'cfg', JSON.stringify({ url, key, dev }))) close(true);
+    };
+  });
+}
+$('b-cfg').onclick = () => cfgDialog();
+let sending = false;
+$('b-send').onclick = async () => {
+  if (sending) return;
+  let c = cfgGet();
+  if (!c.url) { if (!(await cfgDialog())) return; c = cfgGet(); }
+  const rows = absentRows();
+  sending = true; $('st-snd').textContent = '送信中…';
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000);
+  try {
+    const r = await fetch(c.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow', signal: ctl.signal,
+      body: JSON.stringify({ action: 'put', key: c.key || '', device: c.dev || '端末', rows }) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || '受け側でエラーになりました');
+    const t = Date.now(); safeSet(NS + 'lastsend', JSON.stringify({ t, n: j.n })); showSend();
+    say('送信しました', '欠席 ' + j.n + '人のデータを送信しました（' + clk(t) + '、端末名: ' + (c.dev || '端末') + '）。');
+  } catch (e) {
+    showSend();
+    const why = e && e.name === 'AbortError' ? '30秒待っても応答がありませんでした' : (e && e.message ? e.message : String(e));
+    say('送信できませんでした', '電波の届く場所で、もう一度押してください。\nチェックの記録はこの端末に残っています。\n\n理由: ' + why);
+  } finally { clearTimeout(tm); sending = false; }
+};
+$('b-csv').onclick = () => saveFile('出走チェック結果_' + stamp() + '.csv', resultCSV(), 'text/csv');
+$('b-bak').onclick = () => saveFile('出走チェックbackup_' + stamp() + '.json', JSON.stringify({ app: 'start-check', v: 1, at: Date.now(), list, events }), 'application/json');
+$('b-imp').onclick = () => $('f-csv').click();
+$('f-csv').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; setList(toList(parseCSV(decode(await f.arrayBuffer()))), f.name); };
+$('b-res').onclick = async () => { if (await ask('バックアップから復元', 'この端末の今のデータは、バックアップの内容に置き換わります。よろしいですか？')) $('f-bak').click(); };
+$('f-bak').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()); if (d.app !== 'start-check' || !Array.isArray(d.list)) throw new Error('形式が違います');
+    wipe(); safeSet(NS + 'list', JSON.stringify(d.list)); safeSet(NS + 'meta', JSON.stringify({ name: f.name, at: Date.now(), n: d.list.length }));
+    (d.events || []).forEach((ev, i) => safeSet(NS + 'ev:' + pad(i, 6), JSON.stringify(ev)));
+    load(); render(); say('復元しました', d.list.length + '人、記録 ' + events.length + '件');
+  } catch (err) { say('復元できませんでした', String(err.message || err)); }
+};
+function wipe() { const ks = []; for (let i = 0; i < LS.length; i++) { const k = LS.key(i); if (k && k.startsWith(NS) && k !== NS + 'cfg') ks.push(k); } ks.forEach(k => LS.removeItem(k)); }
+$('b-clr').onclick = async () => { if (await ask('全データ消去', 'スタートリストとチェック結果をすべて消します。元に戻せません。\n実行するには「消去」と入力してください。', { expect: '消去' })) { wipe(); load(); render(); $('st-sav').textContent = ''; } };
+$('b-sample').onclick = async () => {
+  if (list.length && !(await ask('サンプルで試す', '今のスタートリストがサンプルに置き換わります。よろしいですか？'))) return;
+  const d = new Date(), base = d.getHours() * 60 + d.getMinutes() - 1, cl = ['MA', 'WA', 'B', 'N'], nm = ['山田 太郎', '佐藤 花子', '鈴木 一郎', '高橋 さくら', '田中 健', '伊藤 みどり'];
+  let csv = 'クラス,スタートナンバー,氏名１,氏名2,所属,スタート時刻,カード番号\n';
+  for (let i = 0; i < 24; i++) { const m = base + Math.floor(i / 3); csv += cl[i % 4] + ',' + (100 * (i % 4 + 1) + i) + ',' + nm[i % 6] + (i + 1) + ',さんぷる,見本クラブ,' + pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60) + ':00,' + (200000 + i * 37) + '\n'; }
+  setList(toList(parseCSV(csv)), 'サンプル');
+};
+
+/* ===== 起動 ===== */
+load(); render(); showSend(); setInterval(tick, 1000);
+window.addEventListener('storage', () => { load(); render(); });   // 別タブで操作された場合に合わせる
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(p => { $('st-per').innerHTML = p ? '<span class="ok">保存領域: 保護あり</span>' : '保存領域: 通常'; });
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { $('st-off').innerHTML = '<span class="ok">オフライン準備: OK</span>'; })
+    .catch(() => { $('st-off').innerHTML = '<span class="ng">オフライン準備: 失敗</span>'; });
+} else { $('st-off').textContent = 'オフライン準備: 対象外（ファイルを直接開いています）'; }
+</script>
+</body>
+</html>
