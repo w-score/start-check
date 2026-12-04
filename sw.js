@@ -1,7 +1,7 @@
 // 出走チェック（オフライン版） Service Worker
 // 画面のファイル一式を端末に保存し、電波がなくても開けるようにする。
 // 画面を更新したら VERSION を上げる（古いキャッシュが入れ替わる）。
-const VERSION = 'start-check-v3';
+const VERSION = 'start-check-v4';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
